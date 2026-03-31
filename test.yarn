@@ -1,0 +1,1269 @@
+//Combat is red, event is green, purple is landing, yellow is no encounter stuff
+//Command command lines
+//subtract a teams hp ------------------------------
+//<<set $SelectedTeamHP to  ($SelectedTeamHP - 1) >>
+//<<SetTeamHP {$SelectedTeam} {$SelectedTeamHP}>>
+//--------------------------------------------------
+//Right below is our global variables
+
+title: InitializerNode
+position: -864,-347
+color: green
+---
+<<declare $CL = false>> //temp variable I think for landing crew full or not in our original test node
+<<declare $SelectedTeam = 100>> //stores number slot of a team picked
+<<declare $Team1 = "Nothing">> //stores the name of a team, these are set at the start of a node that displays names using getTeamsName(0-3) for each
+<<declare $Team2 = "Nothing">> //^
+<<declare $Team3 = "Nothing">> //^
+<<declare $Team4 = "Nothing">> //^
+
+<<declare $SelectedTeamName = "Nothing">> //These are all variables for the selectedteams stats to be using in comparisons in yarn
+<<declare $SelectedTeamCombatScore = 0>> //We have getters for all of these and use $selectedteam to determine which one is gotten
+<<declare $SelectedTeamScienceScore = 0>> //^
+<<declare $SelectedTeamRelationsScore = 0>> //^
+<<declare $SelectedTeamStealthScore = 0>> //^ 
+<<declare $SelectedTeamInvestigationScore = 0>> //^
+<<declare $SelectedTeamHP = 0>> //^
+
+<<declare $EnemyShipHP = 1>> //Enemy ship hp which we'll prob use a scriptobject for in the future and need getters and junk, worry bout that later tho
+<<declare $EscapeChance = random()>> //Gets a random escape chance
+<<declare $EscapeWeight = 0.25>> //This is the percent chance to escape, we determine escape with $ExcapeChance <= EscapeWeight
+
+<<declare $TeamActive = false>> //This is to determine if a team is currently active in a combat scene
+<<declare $SelectedTeamDefending = false>> //Whether or not teams defending, Infiltrating, or spacefighters to change dialogue paths
+<<declare $SelectedTeamInfiltrating = false>> //^
+<<declare $SelectedTeamSpaceFighters = false>> //^
+
+<<declare $AggressiveWeight = 0.5>> //Percent weight of negotiations working passive or aggressive
+<<declare $PassiveWeight = 0.25>> //^
+
+<<declare $ScienceTeamReady = false>> //This is for if specific teams are ready for commands or not, like sometimes we'll force use of other teams first.
+//we also have combatchance down there but im not gonna use that for a while so
+===
+
+title: ResetterNode
+position: 3901,-711
+color: green
+---
+//This node resets our variables after every encounter
+
+<<set $SelectedTeam to 100>>
+<<set $Team1 to "Nothing">>
+<<set $Team2 to "Nothing">>
+<<set $Team3 to "Nothing">>
+<<set $Team4 to "Nothing">>
+<<set $SelectedTeamName to "Nothing">>
+<<set $SelectedTeamCombatScore to 0>>
+<<set $SelectedTeamScienceScore to 0>>
+<<set $SelectedTeamRelationsScore to 0>>
+<<set $SelectedTeamStealthScore to 0>>
+<<set $SelectedTeamInvestigationScore to 0>>
+<<set $SelectedTeamHP to 0>>
+<<set $EnemyShipHP to 1>>
+<<set $EscapeWeight to 0.25>>
+<<set $TeamActive to false>>
+<<set $SelectedTeamDefending to false>>
+<<set $SelectedTeamInfiltrating to false>>
+<<set $SelectedTeamSpaceFighters to false>>
+<<set $AggressiveWeight to 0.5>>
+<<set $PassiveWeight to 0.25>>
+<<set $ScienceTeamReady to false>>
+
+<<disableAllButtons>>
+<<enableMapAndShip>>
+===
+
+
+
+
+
+title: test
+position: -402,-299
+---
+<<declare $var = 1>>
+This is an example of a Yarn Spinner script. Write your dialogue here!
+->Lets fill up on fuel
+    <<set $var = 1>>
+->Lets increase our crew
+    <<set $var = 2>>
+<<if $var is 1>>    
+    <<jump Node>>
+<<else>>
+    <<jump Node2>>
+<<endif>>
+===
+
+title: Node
+position: -67,-216
+color: blue
+---
+your fuel is filled
+<<setFuel 100>>
+<<jump Node3>>
+===
+
+title: Node2
+position: -79,-420
+color: blue
+---
+your crew is increased
+<<jump Node3>>
+===
+title: Node3
+position: 223,-343
+color: red
+---
+Alright now lets activate the buttons
+<<enableOfficers>>
+<<enableMapAndShip>>
+===
+title: E1S
+position: -524,-767
+color: blue
+---
+You receive a broadcast from a nearby space station.
+Unknown: Hello?! Is anyone out there?! We need help!!!
+->Respond
+    <<jump E1Respond>>
+->Ignore
+    <<jump E1Ignore>>
+===
+title: E1Respond
+position: -230,-878
+---
+Unknown: Finally! Please, theres this horrible creature on board can you help us?
+->I'll see what I can do.
+    <<enableOfficers>>
+===
+title: E1Ignore
+position: -234,-628
+---
+The signal goes quiet.
+<<disableAllButtons>>
+<<enableMapAndShip>>
+===
+title: ES1ScienceOfficer
+position: 59,-982
+---
+
+->Our science team needs more info on the creature.
+    Unknown: Of course! Its large, green, hard-shelled, insect-like...
+    ->Analyze.
+        Science team reports the likely species is a Mantor. Very dangerous, however our combat team should be able to take it down easily.
+        <<disableOfficer2>>
+->Nevermind.
+===
+title: ES1CombatOfficer
+position: 60,-818
+---
+->Allocate to landing party.
+    Combat crew is ready for landing.
+    <<set $CL = true>>
+    <<disableOfficer1>>
+->Destroy the station.
+    The station is ripped apart. Further communication is impossible.
+    <<disableAllButtons>>
+    <<enableMapAndShip>>
+    
+->Nevermind.
+===
+title: ES1LandingOfficer
+position: 60,-640
+---
+<<declare $CombatChance = random()>>
+
+->Evacuate as many people as possible.
+    You're able to get some people out.
+    <<setCrew 120>>
+    The station signal goes silent. Further communication is impossible.
+    <<disableAllButtons>>
+    <<enableMapAndShip>>
+->Nevermind.
+->Send combat crew. {$CombatChance}
+    <<if $CL>>
+    -> Engage in combat with the creature. 
+        <<if ($CombatChance >= 0.30) >>
+            Combat crew reports back a successful engagement. The creature is dead.
+            <<jump ES1Resolved>>
+        <<else>>
+            Combat crew reports back an unsuccessful engagement. Some casualties, they're getting out of there.
+            <<jump ES1Failed>>
+        <<endif>>
+    -> Loot the station and dip.
+                The landing crew lands and in the chaos cannot find anything of use. Some casualties reported. They return to the ship.
+                <<jump ES1Failed>>
+    <<else>>
+        You need to allocate them with the combat officer first.
+    <<endif>>
+===
+
+title: ES1Resolved
+position: 386,-765
+---
+Unknown: Thank you so much, we'll refill your fuel and repair your ship for free. You can keep the creature's corpse.
+<<setFuel 100>>
+<<healShip 100>>
+<<disableAllButtons>>
+<<enableMapAndShip>>
+===
+title: ES1Failed
+position: 392,-577
+---
+The station signal goes silent. Further communication is impossible.
+5 casualties.
+<<setCrew 95>>
+<<disableAllButtons>>
+<<enableMapAndShip>>
+===
+title: NoEncounter
+position: -402,259
+color: yellow
+---
+Nothing of note here, a good time to get stuff done on the ship.
+<<enableOfficers>>
+<<enableMapAndShip>>
+===
+title: NE_Officer1
+position: -67,-15
+color: yellow
+---
+<<OpenCombatScreen>>
+===
+
+title: NE_Officer2
+position: -62,163
+color: yellow
+---
+<<OpenScienceScreen>>
+===
+
+title: NE_Officer3
+position: -62,360
+color: yellow
+---
+<<OpenRelationsScreen>>
+===
+
+title: NE_Captain
+position: -74,555
+color: yellow
+---
+<<OpenCaptainScreen>>
+===
+title: TrainNode1
+position: 163,-23
+color: yellow
+---
+<<ShowDialogue>>
+<<HideMenuButtons>>
+What type of team would you like to train?
+
+-> Combat
+    <<TrainCombatTeam>>
+    Team Trained!
+    <<HideDialogue>>
+    <<ShowMenuButtons>>
+    
+    
+-> Science
+    <<TrainScienceTeam>>
+    Team Trained!
+    <<HideDialogue>>
+    <<ShowMenuButtons>>
+    
+-> Relations
+    <<TrainRelationsTeam>>
+    Team Trained!
+    <<HideDialogue>>
+    <<ShowMenuButtons>>
+    
+===
+//Encounter 2, test landing encounter
+title: E2S
+position: 724,-934
+color: purple
+---
+<<enableMapAndShip>>
+You arrive at seemingly uninhabited desert planet, but your scanners are picking something up on the surface. Send a landing crew?
+-> Yes
+    <<jump E2PickTeam>>
+-> No
+    Aww ok
+===
+title: E2PickTeam
+position: 1013,-933
+color: purple
+---
+
+<<set $Team1 to getTeamsName(0)>>
+<<set $Team2 to getTeamsName(1)>>
+<<set $Team3 to getTeamsName(2)>>
+<<set $Team4 to getTeamsName(3)>>
+Choose your team!
+-> {$Team1}
+    <<set $SelectedTeam to 0>>
+-> {$Team2}
+    <<set $SelectedTeam to 1>>
+-> {$Team3}
+    <<set $SelectedTeam to 2>>
+-> {$Team4}
+    <<set $SelectedTeam to 3>>
+<<jump E2SelectedTeam>>
+===
+title: E2SelectedTeam
+position: 1279,-933
+color: purple
+---
+
+<<set $SelectedTeamName to GetSelectedTeamName($SelectedTeam)>>
+<<set $SelectedTeamCombatScore to GetSelectedTeamCombatScore($SelectedTeam)>>
+<<set $SelectedTeamScienceScore to GetSelectedTeamScienceScore($SelectedTeam)>>
+<<set $SelectedTeamRelationsScore to GetSelectedTeamRelationsScore($SelectedTeam)>>
+<<set $SelectedTeamStealthScore to GetSelectedTeamStealthScore($SelectedTeam)>>
+<<set $SelectedTeamInvestigationScore to GetSelectedTeamInvestigationScore($SelectedTeam)>>
+<<set $SelectedTeamHP to GetSelectedTeamHP($SelectedTeam)>>
+You have selected {$SelectedTeamName}!
+The stats to this team are-
+{$SelectedTeamCombatScore} Combat.
+{$SelectedTeamScienceScore} Science.
+{$SelectedTeamRelationsScore} Relations.
+{$SelectedTeamStealthScore} Stealth.
+{$SelectedTeamInvestigationScore} Investigation.
+{$SelectedTeamHP} HP.
+//jump to check if an actual team is selected 
+<<jump E2CheckTeam>>
+
+=== 
+title: E2CheckTeam
+position: 1491,-1220
+color: purple
+---
+<<if (CheckSelectedTeam($SelectedTeam))>> 
+    Cool you actually selected a team. Send em down there.
+    <<jump E2Land>>
+    
+<<else>>
+    Ok so that means you didn't actually select a team soooo... try again
+    <<jump E2S>>
+<<endif>>
+===
+title: E2Land
+position: 1761,-1220
+color:purple
+---
+Your {$SelectedTeamName} touches down on the planets surface, they uncover a seemingly ancient subterranean temple.
+The entrance is sealed, how should they approach this?
+-> Blow it open.
+    <<jump E2Explosive>>
+-> Look for a mechanism to open it.
+    <<jump E2Mechanism>>
+===
+title: E2Explosive
+position: 2059,-1315
+color: purple
+---
+<<if (($SelectedTeamCombatScore >= 5) and ($SelectedTeamStealthScore >=5))>>
+    Your team is able to blow the entrance open with precision explosives, making minimal noise in the process.
+    <<jump E2NotNoisy>>
+<<elseif ($SelectedTeamCombatScore >= 5)>>
+    Your team is able to blow the entrance open, but created a lot of noise in the process. Better hope no ones home.
+    <<jump E2Noisy>>
+<<elseif ($SelectedTeamScienceScore >= 4)>>
+    Your team is able to use some advanced lasers tech to cut a hole through.
+    <<jump E2NotNoisy>>
+<<else>>
+    Your team is unable to make a way in, making a lot of noise in trying to do so. After a while the entrance rumbles and the door slides open on its own.
+    <<jump E2Noisy>>
+<<endif>>
+===
+
+title: E2Mechanism
+position: 2054,-1123
+color: purple
+---
+<<if (($SelectedTeamInvestigationScore >= 3) and ($SelectedTeamScienceScore >= 5) )>>
+    Your team is able to find an odd code mechanism in the wall, and after some analysis crack the code. The door slides rumbles and slides open.
+    <<jump E2IntendedRoute>>
+<<elseif ($SelectedTeamInvestigationScore >= 3)>>
+    Your team is able to find an odd code mechanism in the wall, however they can't determine how it works and try a bunch of random combinations. 
+    After a while they take a defeated break, and all of a sudden the door rumbles and seemingly opens on its own.
+    <<jump E2Noisy>>
+<<else>>
+    Your team can't find a single thing so they try to break it open instead anyways.
+    <<jump E2Explosive>>
+<<endif>>
+===
+title: E2Noisy
+position: 2424,-1546
+color:purple
+---
+On entering the temple the team reports back a myriad of containers resembling graves lining the wall, they're all open and empty.
+At the end of the room is a large statue resembling an unknown lifeform with eyes glowing red.
+<<if ($SelectedTeamScienceScore >= 4)>>
+    The team is able to determine the lifeform represented is a Xyrtodec. Known for their interplanetary vaults which the Xyrtodecs protect with a strange ethereal power.
+    Its said if their vaults are breached in any way not intended they'll unleash this power on intruders.
+<<endif>>
+-> Investigate the statue.
+    <<jump E2StatueRedEyes>>
+-> Pull the team out of there.
+    <<jump PullTeamFail>>
+===
+title: E2NotNoisy
+position: 2433,-1315
+color:purple
+---
+On entering the temple the team reports back a myriad of containers resembling graves lining the wall, they're all shut tight.
+At the end of the room is a large statue resembling an unknown lifeform with eyes glowing red.
+<<if ($SelectedTeamScienceScore >= 4)>>
+    The team is able to determine the lifeform represented is a Xyrtodec. Known for their interplanetary vaults which the Xyrtodecs protect with a strange ethereal power.
+    Its said if their vaults are breached in any way not intended they'll unleash this power on intruders.
+<<endif>>
+-> Investigate the statue.
+    <<jump E2StatueRedEyes>>
+-> Break open the graves.
+    <<jump E2BreakGraves>>
+-> Pull the team out of there.
+    <<jump PullTeamSuccess>>
+===
+title: E2IntendedRoute
+position: 2436,-1037
+color:purple
+---
+On entering the temple the team reports back a myriad of containers resembling graves lining the wall, they're all shut tight.
+At the end of the room is a large statue resembling an unknown lifeform with eyes glowing green.
+<<if ($SelectedTeamScienceScore >= 4)>>
+    The team is able to determine the lifeform represented is a Xyrtodec. Known for their interplanetary vaults which the Xyrtodecs protect with a strange ethereal power.
+    Its said if their vaults are breached in any way not intended they'll unleash this power on intruders.
+<<endif>>
+-> Investigate the statue.
+    <<jump E2StatueGreenEyes>>
+-> Break open the graves.
+    <<jump E2BreakGraves>>
+-> Pull the team out of there.
+    <<jump PullTeamSuccess>>
+===
+
+title: E2StatueRedEyes
+position: 2992,-1616
+color: purple
+---
+The statue has two arms outspread, it seems each can be pointed up and down.
+The floor has a design carved into depicting a battlefield, the ceiling depicts a group of Xyrtodecs with their arms raised.
+<<if ($SelectedTeamScienceScore >= 5)>>
+    The teams able to find some data about the Xyrtodecs. Their religion is heavily based around a warrior gaining life again after falling in battle.
+<<endif>>
+-> Point both hands up.
+    The temple begins to collapse, your team just barely makes it out unscathed
+-> Point both hands down.
+    The temple erupts with shouts and a squad of Xyrtodec Ghosts attack your team. None of them make it out alive.
+-> Point one hand down and one hand up.
+    The statue glows and out from it a ghostly figure resembling a Xyrtodec emerges. 
+    Xyrtodec Ghost: Your way of entering this place tells us you are interlopers, but even so we will offer you our ancient arms. They are of no use to us now.
+    A squad of Xyrtodec Ghosts emerge from the graves scowling.
+    The team returns to the ship with ancient Xyrtodec weapons.
+    You've gained Xyrtodec Weaponry!
+===
+title: PullTeamSuccess
+position: 2708,-1496
+color: purple
+---
+Your team is able to pull out of there safely.
+===
+title: PullTeamFail
+position: 2707,-1303
+color: purple
+---
+As your team moves to leave ghostly figures burst out of the graves to attack.
+<<if ($SelectedTeamCombatScore >= 5)>>
+    Your teams able to take them down just barely taking 5 casualties. They're able to make it out.
+<<else>>
+    Your teams taken off guard, none of them make it out.
+<<endif>>
+===
+title: E2StatueGreenEyes
+position: 3024,-1031
+color: purple
+---
+The statue has two arms outspread, it seems each can be pointed up and down.
+The floor has a design carved into depicting a battlefield, the ceiling depicts a group of Xyrtodecs with their arms raised.
+<<if ($SelectedTeamScienceScore >= 5)>>
+    The teams able to find some data about the Xyrtodecs. Their religion is heavily based around a warrior gaining life again after falling in battle.
+<<endif>>
+-> Point both hands up.
+    The temple begins to collapse around you, your team just barely makes it out unscathed
+-> Point both hands down.
+    The temple erupts with shouts 
+-> Point one hand down and one hand up.
+    The statue glows and out from it a ghostly figure resembling a Xyrtodec emerges. 
+    Xyrtodec Ghost: Our power is yours.
+    A squad of Xyrtodec Ghosts emerge from the graves bowing their heads.
+    The team returns with them to the ship.
+    You've gained a Xyrtodec Ghost Squad!
+===
+title: E2BreakGraves
+position: 2716,-1146
+color: purple
+---
+Ghostly figures burst out of the graves to attack.
+<<if ($SelectedTeamCombatScore >= 7)>>
+    Your teams able to take them down just barely taking 5 casualties. 
+<<else>>
+    Your teams taken off guard, none of them make it out.
+<<endif>>
+===
+title: E4S
+position: 1020,-128
+color: red
+---
+You are ambushed by an enemy ship! Prepare for battle!
+<<set $EnemyShipHP to 10>>
+<<enableOfficers>>
+===
+
+title: E4SScienceOfficer
+position: 1253,-452
+color: red
+---
+-> Research enemy ship.
+    <<jump ES4Research>>
+-> Repair ship, current HP is {GetShipHP()}.
+    <<jump ES4Repair>>
+-> Find escape route.
+    <<jump ES4Escape>>   
+-> Nevermind
+    <<stop>>
+
+
+===
+title: E4SCombatOfficer
+position: 1307,-205
+color: red
+---
+-> Attack with main weapon.
+    <<set $EnemyShipHP to ($EnemyShipHP - (GetEquippedWeaponLaserDMG(0) + GetEquippedWeaponCombustDMG(0)))>>
+    <<disableOfficer1>>
+    Our weapons fire on the enemy for {GetEquippedWeaponLaserDMG(0) + GetEquippedWeaponCombustDMG(0)} damage!
+-> Send combat team.
+    <<jump ES4PickTeam>>
+===
+title: E4SRelationsOfficer
+position: 1312,-21
+color: red
+---
+
+-> Negotiate.
+    <<jump ES4Negotiate>>
+-> Nevermind.
+    <<stop>>
+===
+title: E4SCaptain
+position: 1296,175
+color: red
+---
+-> End Turn
+    <<jump ES4EndTurn>>
+-> Attempt escape.
+    <<if ($EscapeChance <= $EscapeWeight)>>
+        ESCAPE SUCCESS!!!
+        <<disableAllButtons>>
+        <<enableMapAndShip>>
+    <<else>>
+        Escape failed.
+        <<jump ES4EndTurn>>
+    <<endif>>
+-> Nevermind.
+    <<stop>>
+===
+title: ES4PickTeam
+position: 1593,-207
+color: red
+---
+<<set $Team1 to GetSelectedTeamName(0)>>
+<<set $Team2 to GetSelectedTeamName(1)>>
+<<set $Team3 to GetSelectedTeamName(2)>>
+<<set $Team4 to GetSelectedTeamName(3)>>
+<<if (!$TeamActive)>>
+    Choose your team!
+    -> {$Team1}
+        <<set $SelectedTeam to 0>>
+        <<jump ES4SelectedTeam>>
+    -> {$Team2}
+        <<set $SelectedTeam to 1>>
+        <<jump ES4SelectedTeam>>
+    -> {$Team3}
+        <<set $SelectedTeam to 2>>
+        <<jump ES4SelectedTeam>>
+    -> {$Team4}
+        <<set $SelectedTeam to 3>>
+        <<jump ES4SelectedTeam>>
+    -> Nevermind. 
+        <<stop>>
+<<else>>
+    You already have a team active.
+    -> Nevermind. 
+        <<stop>>
+<<endif>>
+
+
+===
+title: ES4SelectedTeam
+position: 1865,-208
+color: red
+---
+<<set $SelectedTeamName to GetSelectedTeamName($SelectedTeam)>>
+<<set $SelectedTeamCombatScore to GetSelectedTeamCombatScore($SelectedTeam)>>
+<<set $SelectedTeamScienceScore to GetSelectedTeamScienceScore($SelectedTeam)>>
+<<set $SelectedTeamRelationsScore to GetSelectedTeamRelationsScore($SelectedTeam)>>
+<<set $SelectedTeamStealthScore to GetSelectedTeamStealthScore($SelectedTeam)>>
+<<set $SelectedTeamInvestigationScore to GetSelectedTeamInvestigationScore($SelectedTeam)>>
+<<set $SelectedTeamHP to GetSelectedTeamHP($SelectedTeam)>>
+You have selected {$SelectedTeamName}!
+<<jump ES4PickTeamRole>>
+===
+title: ES4PickTeamRole
+position: 2129,-209
+color: red
+---
+What should this team do?
+<<disableOfficer1>>
+-> Attack with spacefighters.
+    Spacefighters have been deployed. //This is basically a damage buff every turn but it could be more if we specified parts of enemy ships and stuff. Cuz of targeting.
+    <<set $SelectedTeamSpaceFighters to true>>
+    <<set $TeamActive to true>>
+    <<stop>>
+-> Infiltrate enemy ship.
+    The team is making their way to the ship. //Remember this means if the ship is destroyed the team is dead, think paralysis in pokemon
+    <<if ((2) >= random())>>
+        <<set $SelectedTeamInfiltrating to true>>
+        The teams made it onto the ship, they'll be disrupting it as long as they can.
+        <<set $TeamActive to true>>
+    <<else>>
+        The team wasn't sneaky enough, they were shot down.
+        <<DisbandTeam {$SelectedTeam}>>
+        <<stop>>
+    <<endif>>
+-> Defend our ships interior. //This could also be a precautionary thing. But if a ShipUnderAttack bool returns true they come into play.
+    Team is moving to defend. 
+    <<set $SelectedTeamDefending to true>>
+    <<set $TeamActive to true>>
+    <<stop>>
+===
+title: ES4EndTurn
+position: 1598,-44
+color: red
+---
+<<disableAllButtons>>
+<<if ($SelectedTeamSpaceFighters)>>
+    Our space fighters attack for {$SelectedTeamCombatScore}!
+    <<set $EnemyShipHP to $EnemyShipHP - $SelectedTeamCombatScore>>
+<<endif>>
+<<if ($EnemyShipHP <= 0)>>
+    Enemy ship has been destroyed!
+    <<disableAllButtons>>
+    <<enableMapAndShip>>
+<<else>>
+    <<if ($SelectedTeamInfiltrating and (random() < 0.5))>>
+        The enemy ship doesn't fire! Our infiltration team is disrupting them!
+        <<set $SelectedTeamHP to  ($SelectedTeamHP - 1) >>
+        <<SetTeamHP {$SelectedTeam} {$SelectedTeamHP}>>
+        <<set $SelectedTeamHP to GetSelectedTeamHP($SelectedTeam)>>
+        <<if $SelectedTeamHP <= 0>>
+            The infiltration teams comms go quiet, we can only assume they've been killed.
+            <<set $SelectedTeamInfiltrating to false>>
+            <<DisbandTeam {$SelectedTeam}>>
+            <<set $TeamActive to false>>
+        <<endif>>
+    <<else>>
+        Enemy ship fires weapons!
+        <<damageShip 10>>
+        <<set $ShipHP to GetShipHP()>>
+        10 damage taken!
+    <<endif>>
+    <<if (GetShipHP() <= 0)>>
+        YOUR SHIP IS BLOWN UP!
+        but this game doesn't have a game over screen yet so ur health is gonna be refilled and we'll pretend it didn't happen
+        <<healShip 100>>
+    <<endif>>
+    <<enableOfficers>>
+<<endif>>
+===
+title: ES4Negotiate
+position: 1736,156
+color: red
+---
+-> Aggressive
+    <<if (($AggressiveWeight) <= random())>>
+        They aren't responsive to the negotiation. 
+        <<disableOfficer3>>
+    <<else>>
+        They are responsive to the negotiation and have stopped firing.
+        <<disableAllButtons>>
+        <<enableMapAndShip>>
+    <<endif>>
+-> Passive
+    <<if (($PassiveWeight) <= random())>>
+        They aren't responsive to the negotiation. 
+        <<disableOfficer3>>
+    <<else>>
+        They are responsive to the negotiation and have stopped firing.
+        <<disableAllButtons>>
+        <<enableMapAndShip>>
+    <<endif>>
+===
+title: ES4Research
+position: 1528,-622
+color: red
+---
+This is where your team would tell you stuff about the enemy ship using the ships data object, but I don't have those yet so they cant teehee. This one just does 10 damage a turn and doesn't send any infiltration teams so no need to defend.
+<<disableOfficer2>>
+===
+title: ES4Escape
+position: 1532,-376
+color: red
+---
+The science team has found an easier escape path, escape chance raised!
+<<set $EscapeWeight to 0.75>>
+<<disableOfficer2>>
+===
+title: ES4Repair
+position: 1797,-531
+color: red
+---
+<<healShip 15>>
+15 damage repaired!
+<<disableOfficer2>>
+===
+
+title: E5Start
+position: 1030,525
+color: green
+---
+Computer: A fuel station has been detected in the area.
+-> Fuel Up 
+    <<FuelShip 100>>
+    <<jump ResetterNode>>
+-> Leave
+    <<jump ResetterNode>>
+===
+title: E6Start
+position: 1030,943
+color: green
+---
+Computer: Asteroid field detected, coming out of warp. Consult with officers on how to proceed.
+<<enableOfficers>>
+===
+title: E6Combat
+position: 1357,706
+color: green
+---
+Combat Officer: What is your command?
+-> Blast a way through the field.
+    <<jump E6Blast>>
+-> Nevermind
+===
+title: E6Science
+position: 1388,972
+color: green
+---
+Science Officer: What can I do for you?
+-> Determine a path through the field.
+    <<jump E6Path>>
+-> Determine what the asteroids are made of.
+    <<jump E6DetermineAsteroids>>
+->Nevermind
+===
+title: E6Relations
+position: 1361,1196
+color: green
+---
+Relations Officer: What are you looking at me for? Do you intend to reason with the rocks?
+<<disableOfficer3>>
+<<stop>>
+===
+title: E6DetermineAsteroids
+position: 1723,906
+color: green
+---
+Science Officer: Our scans report back that the asteroids are made of a reflective metal, laser weapons would be a very bad idea here.
+<<stop>>
+===
+title: E6Path
+position: 1728,1048
+color: green
+---
+Science Officer: We've found a path with a 25% chance of minor hull damage. Proceed?
+-> Yes
+    <<jump E6ProceedPath>>
+-> No
+    <<stop>>
+===
+title: E6Blast
+position: 1699,708
+color: green
+---
+<<if GetEquippedWeaponLaserDMG(0) > 0>>
+    Combat Officer: THE LASERS ARE REFLECTING OFF THE ROCKS WE'RE TAKING OUR OWN FIRE!!
+    Computer: Hull has taken 10 damage.
+    <<damageShip 10>>
+<<endif>>
+<<if GetEquippedWeaponCombustDMG(0) >= 2>> 
+    Computer: Our combustible weapons have destroyed the asteroids clearing a path.
+    <<jump ResetterNode>> 
+<<else>>
+    Computer: Our weapons weren't enough to clear a path.
+    <<disableOfficer1>>
+    <<stop>>
+<<endif>>    
+===
+title: E6ProceedPath
+position: 2041,1047
+color: green
+---
+<<set $EscapeWeight to 0.75>>
+<<if ($EscapeWeight >= $EscapeChance)>>
+    Computer: Navigation out of the asteroid is successful, no hull damage taken.
+    <<jump ResetterNode>>
+<<else>>
+    Computer: Navigation out of the asteroid is partially successful, minor hull damage taken.
+    <<damageShip 10>>
+    <<jump ResetterNode>>
+<<endif>>
+===
+title: E7Start
+position: 1016,1607
+color: green
+---
+<<declare $SourceFound = false>>
+<<declare $ExtraLosses = 0>>
+Computer: Incoming call from the science department.
+Science Officer: Captain we've received multiple cases of an unknown volatile virus on the ship. We have 10 reported cases so far. We're working on a cure, but we don't know where its coming from.
+Computer: Your combat and relations officers are on standby.
+===
+title: E7Combat
+position: 1315,1529
+color: green
+---
+Combat Officer: What is your command?
+-> Send a team around the ship to find the source of the virus.
+    <<if $TeamActive>>
+        <<jump E7FindSource>>
+    <<else>>
+        <<jump E7TeamMaker>>
+    <<endif>>
+-> Send a team to start killing all of the infected.
+    <<if $TeamActive>>
+        <<jump E7KillInfected>>
+    <<else>>
+        <<jump E7TeamMaker>>
+    <<endif>>
+-> Nevermind.
+===
+title: E7Science
+position: 1345,1709
+color: green
+---
+<<if (!$ScienceTeamReady)>>
+    We're still busy with the cure. It would help if we knew what the source of the virus was.
+    <<stop>>
+<<else>>
+    Because of this lizard we now have a cure ready. 
+    <<jump E7CureReady>>
+<<endif>>
+
+===
+title: E7Relations
+position: 1336,1907
+color: green
+---
+Relations Officer: How can I be of assistance?
+-> Check comm logs for any mention of the virus.
+    <<jump E7CommLogs>>
+-> Nevermind
+    <<stop>>
+===
+
+title: E7CureReady
+color: green
+position: 1643,1725
+---
+Science Officer: We have the cure for the virus, we've synthesized it into a gas that should work for the whole ship. The virus seems to be a sort of mind infecting bacteria spread through bites. Simply, its turning our crew into zombies.
+-> Flood the halls and rooms with a cure gas.
+    <<jump E7GasHalls>>
+===
+
+title: E7CommLogs
+color: green
+position: 1631,1936
+---
+Relations Officer: We've found some comm logs mentioning the virus. Patching them through to you.
+Passenger 1: I picked up this weird little lizard pet a few warps back from a guy. I don't know exactly how to care for it though could you help me out?
+Passenger 2: Yea sure, do you even know what species it is? 
+Passenger 1: No, its got this kinda dead look to its eyes though, I think it might be sick.
+Computer: The next messages were sent a few weeks later.
+Passenger 1: Hey Gumbo's sickness seems like it keeps getting worse, and he's a little aggressive now. He bit me the other day and I feel like I'm dying. I should probably get checked into medical.
+Passenger 2: They'll throw you into the brig if you tell them you brought an unregistered pet onboard! I'll take a look at you first.
+Computer: The first passengers quarters have been located and uploaded to your Combat Officer.
+<<set $SourceFound to true>>
+===
+
+title: E7KillInfected
+color: green
+position: 1863,1542
+---
+Combat Officer: All infected on the ship have been killed, however morale has dropped low because of it.
+<<SubtractMorale 25>>
+<<SubtractCrew 7>>
+<<jump ResetterNode>>
+===
+
+title: E7SourceFound
+color: green
+position: 2141,1478
+---
+Combat Officer: The squad has found the source of the virus in one of the passengers quarters. The passenger and a colleague got violent with the team and they had to resort to lethal force. The infected pet lizard the passenger kept has been captured and taken to the lab.
+<<SubtractCrew 2>>
+<<set $ScienceTeamReady to true>>
+===
+
+title: E7FindSource
+color: green
+position: 1587,1371
+---
+<<if $SourceFound>>
+    <<jump E7SourceFound>>
+<<else>>
+    <<jump E7LocatingSource>>
+<<endif>>
+===
+
+title: E7TeamMaker
+color: green
+position: 2057,1266
+---
+<<set $Team1 to getTeamsName(0)>>
+<<set $Team2 to getTeamsName(1)>>
+<<set $Team3 to getTeamsName(2)>>
+<<set $Team4 to getTeamsName(3)>>
+Combat Officer: We'll need to pick a team first. If we don't have any trained we'll cobble together a Combat Team.
+-> {$Team1}
+    <<set $SelectedTeam to 0>>
+    <<jump E7CobbleTeam>>
+-> {$Team2}
+    <<set $SelectedTeam to 1>>
+    <<jump E7CobbleTeam>>
+-> {$Team3}
+    <<set $SelectedTeam to 2>>
+    <<jump E7CobbleTeam>>
+-> {$Team4}
+    <<set $SelectedTeam to 3>>
+    <<jump E7CobbleTeam>>
+-> Cobble together a team.
+    <<jump E7CobbleTeam>>
+-> Nevermind
+    <<stop>>
+===
+
+title: E7CobbleTeam
+color: green
+position: 2409,1299
+---
+<<if (CheckSelectedTeam($SelectedTeam))>> 
+    Combat Officer: We'll get them ready for you.
+    <<jump E7SelectedTeam>>
+<<else>>
+    Combat Officer: We'll cobble a temporary team together.
+    <<jump E7TempTeam>>
+<<endif>>
+===
+
+title: E7TempTeam
+position: 2698,1474
+---
+<<set $SelectedTeamName to "Combat Team">>
+<<set $SelectedTeamCombatScore to 5>>
+<<set $SelectedTeamScienceScore to 0>>
+<<set $SelectedTeamRelationsScore to 0>>
+<<set $SelectedTeamStealthScore to 0>>
+<<set $SelectedTeamInvestigationScore to 0>>
+<<set $SelectedTeamHP to 10>>
+<<set $TeamActive to true>>
+<<jump E7Combat>>
+===
+
+title: E7SelectedTeam
+position: 2697,1284
+---
+<<set $SelectedTeamName to GetSelectedTeamName($SelectedTeam)>>
+<<set $SelectedTeamCombatScore to GetSelectedTeamCombatScore($SelectedTeam)>>
+<<set $SelectedTeamScienceScore to GetSelectedTeamScienceScore($SelectedTeam)>>
+<<set $SelectedTeamRelationsScore to GetSelectedTeamRelationsScore($SelectedTeam)>>
+<<set $SelectedTeamStealthScore to GetSelectedTeamStealthScore($SelectedTeam)>>
+<<set $SelectedTeamInvestigationScore to GetSelectedTeamInvestigationScore($SelectedTeam)>>
+<<set $SelectedTeamHP to GetSelectedTeamHP($SelectedTeam)>>
+<<set $TeamActive to true>>
+<<jump E7Combat>>
+===
+
+title: E7GasHalls
+color: green
+position: 1979,1746
+---
+Computer: The infection has been cured all across the ship, the only casualties being the passengers that started it.
+<<jump ResetterNode>>
+===
+
+title: E7LocatingSource
+color: green
+position: 1814,1354
+---
+    Combat Officer: The team we sent is having trouble finding the source of the virus. Its spread and advanced to more passengers. We've suffered some casualties.
+    <<SubtractCrew 3>>
+    
+===
+
+title: E8Start
+color: green
+position: 1028,2346
+---
+<<declare $ShipDamaged = false>>
+Computer: A ship has been detected in the area with a known pirate signet.
+Relations Officer: The ship is attempting to hail.
+-> Open fire.
+    <<jump E8OpenFire>>
+-> Receive hail.
+    <<jump E8ReceiveHail>>
+===
+
+title: E8OpenFire
+color: green
+position: 1315,2224
+---
+<<set $ShipDamaged to true>>
+Computer: Our weapons fire on the enemy for {GetEquippedWeaponLaserDMG(0) + GetEquippedWeaponCombustDMG(0)} damage.
+Combat Officer: Direct hit! You'd think pirates would be smart enought to get out of the way. 
+Computer: Enemy ship is moving to flee.
+-> Chase them.
+    <<jump E8Chase>>
+-> Hold fire.
+    <<jump E8HoldFire>>
+===
+
+title: E8Chase
+color: green
+position: 1571,2171
+---
+<<set $EscapeWeight to 0.80>>
+<<if $EscapeChance <= $EscapeWeight>>
+    Computer: Locked onto enemy ships flight path. Enemy ship within firing range.
+    <<jump E8ChaseSuccess>>
+<<else>>
+    Computer: Cannot lock onto enemy ship, they have fled the sector.
+    <<jump ResetterNode>>
+===
+
+title: E8ReceiveHail
+color: green
+position: 1302,2426
+---
+Glorbert: Greetings, I'm Glorbert. We are not pirates! Please don't fire! We took this ship from our pirate captors, however the signet and reputation it comes with has been troublesome. Perhaps we can join your crew instead?
+-> Sure.
+    <<jump E8Sure>>
+-> Nah.
+    <<jump E8Nah>>
+===
+
+title: E8HoldFire
+color: green
+position: 1564,2304
+---
+Combat Officer: Holding fire, but captain those pirates are getting away!
+Computer: Enemy ship has fled the sector.
+<<jump ResetterNode>>
+===
+
+
+title: E8Sure
+color: green
+position: 1552,2454
+---
+<<AddCrew 23>>
+//AddOfficer Glorbert
+Computer: 23 passengers added to the crew.
+Glorbert: Ah thank you so much, you're free to take the ship as well, but I wouldn't use it unless you get it modified. It would also put the pirates on your tail, but I'm sure you could find use in it or sell or scrap it.
+-> Take ship.
+    <<jump E8TakeShip>>
+-> Leave ship.
+    <<jump ResetterNode>>
+===
+
+
+title: E8Nah
+color: green
+position: 1549,2597
+---
+Glorbert: Ah well, it was worth a try I guess we'll just try and find somewhere to get this ship sold. 
+<<jump ResetterNode>>
+===
+
+title: E8ChaseSuccess
+color: green
+position: 1776,2171
+---
+Combat Officer: Take that ship down!
+Relations Officer: Captain they're hailing again captain.
+-> Fire!
+    <<jump E8OpenFireAgain>>
+-> Hold fire and receive hail.
+    <<jump E8ReceiveHail>>
+===
+
+
+
+title: E8TakeShip
+color: green
+position: 1776,2462
+---
+//gain pirate vessel
+Computer: The ship has been attached to our own.
+<<jump ResetterNode>>
+===
+
+
+
+title: E8OpenFireAgain
+color: green
+position: 1977,2169
+---
+Computer: Enemy ship destroyed, 30 CoreBits were scavenged
+//gain CoreBits
+<<jump ResetterNode>>
+===
+
+
+
+
+
+
+title: E9Start
+color: green
+position: 1041,2813
+---
+Computer: Ship repair shop detected in the area.
+-> Repair ship. //5 CoreBits for every 10 hp and that displays here
+    <<healShip 10>>
+    //-5 CoreBits
+    <<jump E9Start>> //or we could set it to full heal every time idk
+-> Leave.
+    <<jump ResetterNode>>
+===
+
+
+title: E10Start
+color: green
+position: 1028,3111
+---
+Computer: Unknown detected detected in the area.
+Relations Officer: Captain, our comms were forced ope-
+Unknown: GREETINGS! MY NAME IS TORRIGAMUS!!!
+Torrigamus: I HAVE A QUESTION FOR YOU!!! PICK. A. COLOR!!!
+-> Red.
+    <<jump E10Red>>
+-> Yellow.
+    <<jump E10Yellow>>
+-> Blue.
+    <<jump E10Blue>>
+-> Green.
+    <<jump E10Green>>
+-> Open fire.
+    <<jump E10OpenFire>>
+===
+
+title: E10Red
+color: green
+position: 1517,3019
+---
+RHOMBODIUS!!!
+<<healShip 100>>
+<<fuelShip 100>>
+//also give 50 overhealth
+<<jump ResetterNode>>
+===
+
+title: E10Yellow
+color: green
+position: 1518,3146
+---
+PARALLAGRUS!!!
+<<AddMorale 100>>
+//add team thats max stats
+<<jump ResetterNode>>
+===
+
+title: E10Blue
+color: green
+position: 1520,3272
+---
+SQUAMIE!!!
+//Torrigamus hops on the crew and becomes an officer in running
+<<jump ResetterNode>>
+===
+
+title: E10Green
+color: green
+position: 1521,3399
+---
+CIRCOTINE!!!
+//gain 50 CoreBits
+//next encounter is set to shop
+<<jump ResetterNode>>
+===
+
+
+title: E11Start
+color: green
+position: 1035,3922
+---
+Computer: A space station is detected in the area.
+Relations Officer: The station nearby seems to be a casino, this might be a good way to give the crew a break and raise morale.
+-> Stop and play some games.
+    <<jump E11Play>>
+-> Leave.
+    <<jump ResetterNode>>
+===
+
+title: E11Play
+color: green
+position: 1345,3979
+---
+The crew takes a break and enjoys the casino, what do you decide to do?
+-> AsteroidBreak 
+    <<jump E11AsteroidBreak>>
+-> SpaceRace
+    <<jump E11SpaceRace>>
+===
+
+title: E11AsteroidBreak
+color: green
+position: 1644,3843
+---
+You're given three asteroids to pick from, the value of the ore found in the asteroid determines the CoreBits prize.
+-> Chrome Asteroid
+-> Black Asteroid
+-> Glowing Green Asteroid 
+===
+
+title: E11SpaceRace
+color: green
+position: 1649,4057
+---
+You're able to place bets on who will win the space race. Pick your pilot.
+-> Comar, a slinky squid-like alien piloting a orb fighter.
+-> Sepani, a brutish furred alien piloting a mining vessel with a big drill on the front.
+-> Dergis, a sly scaled alien riding atop a massive insect named Bella.
+===
+
+title: Node_1774929271785
+position: 1906,4061
+---
+New node
+===
